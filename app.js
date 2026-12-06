@@ -5,6 +5,9 @@ const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 let items = [];
 let tags = [...DEFAULT_TAGS];
 let todoFilter = "active"; // "active" | "completed" | "all"
+let currentTab = "todo"; // "todo" | "note"
+let addType = "todo";
+let addTag = DEFAULT_TAGS[0];
 let loadGen = 0;
 
 const $ = (id) => document.getElementById(id);
@@ -128,10 +131,8 @@ async function addItem(text, type, tag) {
   if (error) return status("Could not save: " + error.message);
   status("");
   $("search").value = "";
+  setTab(itemKind({ type }));
   await loadItems();
-  if (itemKind({ type }) === "note") {
-    $("notes-title").scrollIntoView({ behavior: "smooth", block: "start" });
-  }
 }
 
 async function updateItem(id, changes) {
@@ -159,18 +160,38 @@ async function clearAll() {
 }
 
 function fillTagSelect() {
-  $("add-tag").innerHTML = tags.map((t) => `<option value="${t}">${t}</option>`).join("");
+  if (!tags.includes(addTag)) addTag = tags[0];
+  $("add-tag").replaceChildren(...tags.map((t) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = t;
+    b.dataset.tag = t;
+    b.className = t === addTag ? "active" : "";
+    return b;
+  }));
 }
 
 function renderTagList() {
-  $("tag-list").innerHTML = tags
-    .map((t) => `<li>${t}<button data-tag="${t}" title="Delete tag">&times;</button></li>`)
-    .join("");
+  $("tag-list").replaceChildren(...tags.map((t) => {
+    const li = document.createElement("li");
+    li.textContent = t;
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = "Delete";
+    b.dataset.tag = t;
+    li.appendChild(b);
+    return li;
+  }));
 }
+
+const ICONS = {
+  edit: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>',
+  del: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>',
+};
 
 function makeItem(item) {
   const li = document.createElement("li");
-  li.className = "item" + (item.done ? " done" : "");
+  li.className = "item " + itemKind(item) + (item.done ? " done" : "");
 
   const body = document.createElement("div");
   body.className = "body";
@@ -194,13 +215,16 @@ function makeItem(item) {
   actions.className = "actions";
 
   const edit = document.createElement("button");
-  edit.textContent = "✎";
+  edit.innerHTML = ICONS.edit;
   edit.title = "Edit";
+  edit.setAttribute("aria-label", "Edit");
   edit.onclick = () => startEdit(item, body, text);
 
   const del = document.createElement("button");
-  del.textContent = "🗑";
+  del.innerHTML = ICONS.del;
+  del.className = "del";
   del.title = "Delete";
+  del.setAttribute("aria-label", "Delete");
   del.onclick = () => deleteItem(item.id);
 
   actions.append(edit, del);
@@ -264,10 +288,12 @@ function renderItemList(container, list) {
 function startEdit(item, body, text) {
   const area = document.createElement("textarea");
   area.value = item.text;
-  area.rows = 2;
+  area.rows = 3;
   const save = document.createElement("button");
+  save.className = "btn-primary";
   save.textContent = "Save";
   save.onclick = () => updateItem(item.id, { text: area.value.trim() || item.text });
+  if (!body.contains(text)) return; // already editing
   body.replaceChild(area, text);
   body.appendChild(save);
   area.focus();
@@ -290,21 +316,79 @@ function render() {
   renderItemList($("todo-list"), todos);
   renderItemList($("note-list"), notes);
 
-  $("todo-empty").textContent =
+  $("todo-count").textContent = items.filter((i) => itemKind(i) === "todo" && !i.done).length || "";
+  $("note-count").textContent = items.filter((i) => itemKind(i) === "note").length || "";
+
+  $("todo-empty-text").textContent =
     todoFilter === "completed" ? "No completed todos." :
     todoFilter === "active" ? "No active todos." : "No todos yet.";
   $("todo-empty").hidden = todos.length > 0;
   $("note-empty").hidden = notes.length > 0;
 }
 
+// --- Tabs ---
+function setTab(tab) {
+  currentTab = tab === "note" ? "note" : "todo";
+  [...$("tabs").children].forEach((b) => b.classList.toggle("active", b.dataset.tab === currentTab));
+  $("todo-panel").hidden = currentTab !== "todo";
+  $("note-panel").hidden = currentTab !== "note";
+}
+$("tabs").onclick = (e) => {
+  const b = e.target.closest("[data-tab]");
+  if (b) { setTab(b.dataset.tab); window.scrollTo({ top: 0 }); }
+};
+
+// --- Sheets ---
+function setAddType(type) {
+  addType = type;
+  [...$("add-type").children].forEach((b) => b.classList.toggle("active", b.dataset.type === type));
+}
+$("add-type").onclick = (e) => {
+  const b = e.target.closest("[data-type]");
+  if (b) setAddType(b.dataset.type);
+};
+$("add-tag").onclick = (e) => {
+  const b = e.target.closest("[data-tag]");
+  if (b) { addTag = b.dataset.tag; fillTagSelect(); }
+};
+$("fab").onclick = () => {
+  setAddType(currentTab);
+  fillTagSelect();
+  $("add-sheet").showModal();
+  $("add-text").focus();
+};
+$("open-tags").onclick = () => { $("menu").open = false; $("tags-sheet").showModal(); };
+
+// Close a sheet with its Cancel/Done button or by tapping the backdrop.
+document.querySelectorAll(".sheet").forEach((sheet) => {
+  sheet.addEventListener("click", (e) => {
+    if (e.target === sheet || e.target.closest("[data-close]")) sheet.close();
+  });
+});
+
+// Keep sheets above the iOS keyboard.
+if (window.visualViewport) {
+  const vv = window.visualViewport;
+  const syncKb = () => {
+    const kb = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+    document.documentElement.style.setProperty("--kb", kb + "px");
+  };
+  vv.addEventListener("resize", syncKb);
+  vv.addEventListener("scroll", syncKb);
+}
+
+// Close the options menu when tapping elsewhere.
+document.addEventListener("click", (e) => {
+  if ($("menu").open && !$("menu").contains(e.target)) $("menu").open = false;
+});
+
 $("add-form").onsubmit = async (e) => {
   e.preventDefault();
   const text = $("add-text").value.trim();
   if (!text) return;
-  const type = $("add-type").value;
-  const tag = $("add-tag").value;
   $("add-text").value = "";
-  await addItem(text, type, tag);
+  $("add-sheet").close();
+  await addItem(text, addType, addTag);
 };
 
 $("tag-form").onsubmit = (e) => {
@@ -318,7 +402,7 @@ $("tag-form").onsubmit = (e) => {
 };
 
 $("tag-list").onclick = async (e) => {
-  const name = e.target.dataset.tag;
+  const name = e.target.closest("[data-tag]")?.dataset.tag;
   if (!name) return;
 
   const inUse = items.filter((i) => i.tag === name);

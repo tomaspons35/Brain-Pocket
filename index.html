@@ -2,20 +2,35 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Brain Pocket</title>
+
+  <!-- Home-screen app (iPhone + Android) -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Brain Pocket" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="theme-color" content="#f5f5fa" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#0f0f17" media="(prefers-color-scheme: dark)" />
+  <meta name="format-detection" content="telephone=no" />
+  <link rel="apple-touch-icon" href="icons/icon-180.png" />
+  <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
+  <link rel="manifest" href="manifest.webmanifest" />
+
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <!-- Login view: full screen, shown before sign-in -->
   <main id="login" class="login" hidden>
     <div class="login-box">
-      <div class="brand"><span class="dot"></span> Brain Pocket</div>
+      <img class="login-logo" src="icons/icon.svg" alt="" width="84" height="84" />
+      <h1 class="login-title">Brain Pocket</h1>
       <p class="login-sub" id="auth-sub">Sign in to your account.</p>
       <form id="auth-form">
         <label class="field">
           <span>Email</span>
-          <input id="auth-email" type="email" placeholder="you@example.com" autocomplete="email" required />
+          <input id="auth-email" type="email" placeholder="you@example.com" autocomplete="email" autocapitalize="off" required />
         </label>
         <label class="field">
           <span>Password</span>
@@ -24,7 +39,7 @@
             <button type="button" id="pw-toggle" class="pw-toggle" aria-label="Show password">Show</button>
           </span>
         </label>
-        <button type="submit" id="auth-submit">Sign in</button>
+        <button type="submit" id="auth-submit" class="btn-primary">Sign in</button>
       </form>
       <p class="switch">
         <span id="auth-switch-text">Don't have an account?</span>
@@ -37,64 +52,95 @@
   <!-- App view: shown after sign-in -->
   <div id="app" hidden>
     <header class="topbar">
-      <div class="brand"><span class="dot"></span> Brain Pocket</div>
-      <input id="search" type="search" placeholder="Search…" aria-label="Search" />
-      <details id="menu" class="menu">
-        <summary aria-label="Options">⋯</summary>
-        <div class="menu-panel">
-          <button id="sign-out" class="menu-item">Sign out</button>
-          <button id="clear-all" class="menu-item danger-text">Clear all data</button>
+      <div class="topbar-row">
+        <div class="brand">
+          <img src="icons/icon.svg" alt="" width="34" height="34" />
+          <h1>Brain Pocket</h1>
         </div>
-      </details>
+        <details id="menu" class="menu">
+          <summary aria-label="Options">
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
+          </summary>
+          <div class="menu-panel">
+            <button id="open-tags" class="menu-item">Manage tags</button>
+            <button id="sign-out" class="menu-item">Sign out</button>
+            <button id="clear-all" class="menu-item danger-text">Clear all data</button>
+          </div>
+        </details>
+      </div>
+
+      <label class="search">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M20 20l-3.5-3.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+        <input id="search" type="search" placeholder="Search" aria-label="Search" />
+      </label>
+
+      <div id="tabs" class="segmented" role="tablist">
+        <button type="button" role="tab" data-tab="todo" class="active">Todos <span id="todo-count" class="count"></span></button>
+        <button type="button" role="tab" data-tab="note">Notes <span id="note-count" class="count"></span></button>
+      </div>
     </header>
 
-    <main>
-      <section class="card" aria-labelledby="add-title">
-        <h2 id="add-title">Add</h2>
-        <form id="add-form">
-          <textarea id="add-text" rows="2" placeholder="Write a todo or a note…" required></textarea>
-          <div class="row">
-            <select id="add-type" aria-label="Type">
-              <option value="todo">Todo</option>
-              <option value="note">Note</option>
-            </select>
-            <select id="add-tag" aria-label="Tag"></select>
-            <button type="submit">Add</button>
-          </div>
-        </form>
-
-        <details class="tags">
-          <summary>Manage tags</summary>
-          <form id="tag-form" class="row">
-            <input id="new-tag" type="text" placeholder="New tag" />
-            <button type="submit">Add tag</button>
-          </form>
-          <ul id="tag-list"></ul>
-        </details>
-      </section>
-
-      <section class="card" aria-labelledby="todos-title">
-        <div class="card-head">
-          <h2 id="todos-title">Todos</h2>
-          <div id="todo-filter" class="filter" role="group" aria-label="Filter todos">
-            <button type="button" data-filter="active" class="active">Active</button>
-            <button type="button" data-filter="completed">Completed</button>
-            <button type="button" data-filter="all">All</button>
-          </div>
+    <main class="content">
+      <section id="todo-panel" aria-label="Todos">
+        <div id="todo-filter" class="chips" role="group" aria-label="Filter todos">
+          <button type="button" data-filter="active" class="active">Active</button>
+          <button type="button" data-filter="completed">Completed</button>
+          <button type="button" data-filter="all">All</button>
         </div>
         <div id="todo-list"></div>
-        <p id="todo-empty" class="empty">No todos yet.</p>
+        <div id="todo-empty" class="empty">
+          <img src="icons/icon.svg" alt="" width="56" height="56" />
+          <p id="todo-empty-text">No todos yet.</p>
+        </div>
       </section>
 
-      <section class="card" aria-labelledby="notes-title">
-        <h2 id="notes-title">Notes</h2>
+      <section id="note-panel" aria-label="Notes" hidden>
         <div id="note-list"></div>
-        <p id="note-empty" class="empty">No notes yet.</p>
+        <div id="note-empty" class="empty">
+          <img src="icons/icon.svg" alt="" width="56" height="56" />
+          <p>No notes yet.</p>
+        </div>
       </section>
 
       <p id="status" class="status" role="status"></p>
     </main>
+
+    <button id="fab" class="fab" aria-label="Add">
+      <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>
+    </button>
   </div>
+
+  <!-- Add sheet -->
+  <dialog id="add-sheet" class="sheet">
+    <form id="add-form">
+      <div class="sheet-grabber"></div>
+      <div class="sheet-head">
+        <button type="button" class="link" data-close>Cancel</button>
+        <div id="add-type" class="segmented small" role="radiogroup" aria-label="Type">
+          <button type="button" data-type="todo" class="active">Todo</button>
+          <button type="button" data-type="note">Note</button>
+        </div>
+        <button type="submit" class="link strong">Add</button>
+      </div>
+      <textarea id="add-text" rows="4" placeholder="What's on your mind?" required></textarea>
+      <div id="add-tag" class="chips wrap" role="radiogroup" aria-label="Tag"></div>
+    </form>
+  </dialog>
+
+  <!-- Tags sheet -->
+  <dialog id="tags-sheet" class="sheet">
+    <div class="sheet-grabber"></div>
+    <div class="sheet-head">
+      <span></span>
+      <h2>Tags</h2>
+      <button type="button" class="link strong" data-close>Done</button>
+    </div>
+    <form id="tag-form" class="tag-form">
+      <input id="new-tag" type="text" placeholder="New tag" />
+      <button type="submit" class="btn-primary">Add</button>
+    </form>
+    <ul id="tag-list"></ul>
+  </dialog>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
